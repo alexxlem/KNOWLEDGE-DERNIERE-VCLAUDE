@@ -90,6 +90,21 @@ export const SHOWCASE_THEME_ORDER: GraphThemeId[] = [
   'noir_4k',
 ];
 
+export const ALL_THEME_ORDER: GraphThemeId[] = [
+  'nebula_vivid',
+  'digital_mind',
+  'gargantua',
+  'hivecortex',
+  'noir_4k',
+  'aurora',
+  'ember',
+  'ice',
+  'synthwave',
+  'ocean',
+  'eclipse',
+  'classic',
+];
+
 export const GRAPH_THEMES: Record<GraphThemeId, GraphPalette> = {
   nebula_vivid: {
     id: 'nebula_vivid',
@@ -414,7 +429,7 @@ export const SHAPE_CATEGORIES: ShapeCategoryConfig[] = [
   {
     id: 'organic',
     label: 'Organique',
-    shapes: ['brain', 'body', 'heart', 'helix', 'clusters'],
+    shapes: ['brain', 'heart', 'helix', 'clusters'],
   },
   {
     id: 'cosmos',
@@ -630,7 +645,7 @@ export function loadGraphSettings(): GraphVisualSettings {
     return {
       ...DEFAULT_GRAPH_SETTINGS,
       ...parsed,
-      shape: resolvedShape,
+      shape: resolvedShape === 'body' ? 'brain' : resolvedShape,
       visualShapeStyle: resolvedVisualStyle,
       customAccentColor: sanitizeHex(parsed.customAccentColor),
       customNodeColor: sanitizeHex(parsed.customNodeColor),

@@ -191,6 +191,7 @@ export default function App() {
   const [cinemaSeq, setCinemaSeq] = useState(0);
   const [supernovaSeq, setSupernovaSeq] = useState(0);
   const [quickSettingsOpen, setQuickSettingsOpen] = useState(false);
+  const [studioOpen, setStudioOpen] = useState(false);
 
   const [searchFocused, setSearchFocused] = useState(false);
   const [activeSearchIdx, setActiveSearchIdx] = useState(0);
@@ -428,7 +429,9 @@ export default function App() {
         if (inField || createModalOpen) {
           return;
         }
-        if (quickSettingsOpen) {
+        if (studioOpen) {
+          setStudioOpen(false);
+        } else if (quickSettingsOpen) {
           setQuickSettingsOpen(false);
         } else if (levelsOpen) {
           setLevelsOpen(false);
@@ -441,7 +444,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [createModalOpen, drawerOpen, levelsOpen, quickSettingsOpen, selectedNodeId]);
+  }, [createModalOpen, drawerOpen, levelsOpen, quickSettingsOpen, selectedNodeId, studioOpen]);
 
   const handleUpdateDomains = (next: DomainConfig[]) => {
     setDomains(next);
@@ -1092,6 +1095,7 @@ export default function App() {
               aria-pressed={quickSettingsOpen}
               onClick={() => {
                 setLevelsOpen(false);
+                setStudioOpen(false);
                 setQuickSettingsOpen((v) => !v);
                 if (view !== 'graph') setView('graph');
               }}
@@ -1102,6 +1106,24 @@ export default function App() {
               }`}
             >
               Réglages
+            </button>
+            <button
+              type="button"
+              aria-pressed={studioOpen}
+              onClick={() => {
+                setLevelsOpen(false);
+                setQuickSettingsOpen(false);
+                setStudioOpen((v) => !v);
+                if (view !== 'graph') setView('graph');
+              }}
+              style={studioOpen ? { borderColor: activePalette.accent } : undefined}
+              className={`rounded-[2px] border px-2.5 py-1 text-[11px] transition-colors whitespace-nowrap ${
+                studioOpen
+                  ? 'bg-white/12 font-semibold text-white'
+                  : 'border-white/20 bg-white/5 text-white hover:border-white/55'
+              }`}
+            >
+              Studio
             </button>
           </div>
         </header>
@@ -1378,7 +1400,14 @@ export default function App() {
                   showOrphans={showOrphans}
                   onToggleOrphans={() => setShowOrphans((v) => !v)}
                   settingsPanelOpen={quickSettingsOpen}
+                  studioOpen={studioOpen}
                   onCloseSettingsPanel={() => setQuickSettingsOpen(false)}
+                  onOpenStudio={() => {
+                    setQuickSettingsOpen(false);
+                    setLevelsOpen(false);
+                    setStudioOpen(true);
+                  }}
+                  onCloseStudio={() => setStudioOpen(false)}
                   onChangeSearchQuery={setSearchQuery}
                   onChangeSettings={handleChangeGraphSettings}
                   onSelectNode={setSelectedNodeId}

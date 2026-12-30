@@ -82,12 +82,12 @@ export const GraphCustomizer = memo(function GraphCustomizer({ open, settings, s
 
   return (
     <div
-      className="ku-panel-in fixed inset-x-3 bottom-3 z-40 flex max-h-[68vh] flex-col overflow-hidden rounded-[2px] border border-[#2a2a2a] bg-[#050505] text-[#e5e5e5] sm:absolute sm:inset-x-auto sm:top-3 sm:right-3 sm:bottom-auto sm:max-h-[calc(100%-5rem)] sm:w-[304px] sm:max-w-[calc(100%-1.5rem)]"
+      className="ku-panel-in ku-glass-panel fixed inset-x-3 bottom-3 z-40 flex max-h-[68vh] flex-col overflow-hidden rounded-[2px] border border-white/15 text-[#e5e5e5] sm:absolute sm:inset-x-auto sm:top-3 sm:right-3 sm:bottom-auto sm:max-h-[calc(100%-5rem)] sm:w-[312px] sm:max-w-[calc(100%-1.5rem)]"
       role="region"
       aria-label="Studio de personnalisation"
     >
       {/* Studio header */}
-      <div className="flex items-center justify-between border-b border-[#1f1f1f] px-3.5 py-2.5">
+      <div className="flex items-center justify-between border-b border-white/10 px-3.5 py-2.5">
         <h3 className="text-[11px] font-semibold uppercase tracking-wider text-white">Studio visuel</h3>
         <div className="flex items-center gap-1">
           <button

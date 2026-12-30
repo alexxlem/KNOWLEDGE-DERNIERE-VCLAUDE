@@ -36,12 +36,15 @@ import { resolveNodeDomain } from '../lib/domains.ts';
 import { computeGlobalCorrelations } from '../lib/correlations.ts';
 import { classifyNodeBucket } from '../lib/localMemories.ts';
 import {
+  ALL_THEME_ORDER,
   ATOM_STYLE_LABELS,
   ATOM_STYLE_ORDER,
   BLACK_HOLE_LABELS,
   BLACK_HOLE_ORDER,
   CONSTELLATION_STYLE_LABELS,
+  CONSTELLATION_STYLE_ORDER,
   CRYSTAL_STYLE_LABELS,
+  CRYSTAL_STYLE_ORDER,
   DNA_STYLE_LABELS,
   DNA_STYLE_ORDER,
   GALAXY_STYLE_LABELS,
@@ -57,7 +60,9 @@ import {
   SPACE_ENVIRONMENTS,
   SPACE_ENVIRONMENT_ORDER,
   TORUS_STYLE_LABELS,
+  TORUS_STYLE_ORDER,
   WAVE_STYLE_LABELS,
+  WAVE_STYLE_ORDER,
   getCategoryForShape,
   type GraphLabelMode,
   type GraphShapeMode,
@@ -86,7 +91,10 @@ interface BrainGraphProps {
   showOrphans?: boolean;
   onToggleOrphans?: () => void;
   settingsPanelOpen?: boolean;
+  studioOpen?: boolean;
   onCloseSettingsPanel?: () => void;
+  onOpenStudio?: () => void;
+  onCloseStudio?: () => void;
   onChangeSearchQuery?: (q: string) => void;
   onChangeSettings: (patch: Partial<GraphVisualSettings>) => void;
   onSelectNode: (nodeId: string | null) => void;
@@ -140,7 +148,10 @@ export function BrainGraph({
   showOrphans = true,
   onToggleOrphans,
   settingsPanelOpen = false,
+  studioOpen,
   onCloseSettingsPanel,
+  onOpenStudio,
+  onCloseStudio,
   onChangeSearchQuery,
   onChangeSettings,
   onSelectNode,
@@ -165,6 +176,15 @@ export function BrainGraph({
   const [hoveredInfo, setHoveredInfo] = useState<HoverInfo | null>(null);
   const [layoutVersion, setLayoutVersion] = useState(0);
   const [customizerOpen, setCustomizerOpen] = useState(false);
+  const isStudioOpen = studioOpen !== undefined ? studioOpen : customizerOpen;
+  const openStudio = () => {
+    if (onOpenStudio) onOpenStudio();
+    else setCustomizerOpen(true);
+  };
+  const closeStudio = () => {
+    if (onCloseStudio) onCloseStudio();
+    else setCustomizerOpen(false);
+  };
   const [envMenuOpen, setEnvMenuOpen] = useState(false);
   const [openShapeCategory, setOpenShapeCategory] = useState<ShapeCategoryId | null>(null);
   const [orbitResetSeq, setOrbitResetSeq] = useState(0);
@@ -1051,7 +1071,7 @@ export function BrainGraph({
       )}
 
       {/* Sleek frosted Réglages popover (all live sliders, 5 palettes, quality & toggles) */}
-      {settingsPanelOpen && !customizerOpen && (
+      {settingsPanelOpen && !isStudioOpen && (
         <div
           role="dialog"
           aria-label="Réglages visuels"
@@ -1090,9 +1110,12 @@ export function BrainGraph({
             ))}
           </div>
 
-          {/* 5 live interchangeable palettes */}
+          {/* All 12 interchangeable palettes (5 featured + 7 classic) */}
           <div className="space-y-1.5 border-t border-white/10 pt-2.5">
-            <div className="text-[10px] uppercase tracking-wider text-white/50">Palette</div>
+            <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-white/50">
+              <span>Palettes ({ALL_THEME_ORDER.length})</span>
+              <span className="normal-case text-[9.5px] text-white/40">{palette.label}</span>
+            </div>
             <div className="grid grid-cols-1 gap-1">
               {SHOWCASE_THEME_ORDER.map((themeId) => {
                 const th = GRAPH_THEMES[themeId];
@@ -1114,6 +1137,31 @@ export function BrainGraph({
                       className="h-2.5 w-10 shrink-0 rounded-[1px] border border-white/20"
                       style={{ background: th.swatch }}
                     />
+                  </button>
+                );
+              })}
+            </div>
+            <div className="grid grid-cols-2 gap-1 pt-1">
+              {ALL_THEME_ORDER.filter((id) => !SHOWCASE_THEME_ORDER.includes(id)).map((themeId) => {
+                const th = GRAPH_THEMES[themeId];
+                const active = settings.theme === themeId;
+                return (
+                  <button
+                    key={themeId}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onChangeSettings({ theme: themeId })}
+                    className={`flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-left text-[10px] transition-colors ${
+                      active
+                        ? 'border-white/70 bg-white/10 text-white'
+                        : 'border-white/10 bg-black/35 text-white/65 hover:border-white/30 hover:text-white'
+                    }`}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-[1px] border border-white/20"
+                      style={{ background: th.swatch }}
+                    />
+                    <span className="truncate">{th.label}</span>
                   </button>
                 );
               })}
@@ -1379,7 +1427,7 @@ export function BrainGraph({
             type="button"
             onClick={() => {
               onCloseSettingsPanel?.();
-              setCustomizerOpen(true);
+              openStudio();
             }}
             className="w-full rounded-[2px] border border-white/25 bg-white/5 py-1.5 text-[10px] font-medium text-white transition-colors hover:border-white/60 hover:bg-white/10"
           >
@@ -1390,11 +1438,11 @@ export function BrainGraph({
 
       {/* Studio customization drawer */}
       <GraphCustomizer
-        open={customizerOpen}
+        open={isStudioOpen}
         settings={settings}
         sceneMeta={sceneMeta}
         onChange={onChangeSettings}
-        onClose={() => setCustomizerOpen(false)}
+        onClose={closeStudio}
       />
 
       {/* Empty-filter feedback when Notion nodes exist but active domain filters hide them */}
@@ -1419,16 +1467,102 @@ export function BrainGraph({
         </div>
       )}
 
-      {/* Ultra-minimal 2-element bottom bar: Left plain underline selector | Right rectangular search */}
+      {/* Rich frosted bottom bar: live contextual sub-styles strip + all shapes (no 'corps') + quick Studio & search */}
       {(() => {
         const primaryModes: Array<{ id: GraphShapeMode; label: string; patch: Partial<GraphVisualSettings> }> = [
-          { id: 'brain', label: 'cerveau', patch: { shape: 'brain' } },
-          { id: 'planet', label: 'planète', patch: { shape: 'planet' } },
-          { id: 'body', label: 'corps', patch: { shape: 'body' } },
-          { id: 'blackhole', label: 'trou noir', patch: { shape: 'blackhole', blackHoleStyle: 'supermassive' } },
-          { id: 'galaxy', label: 'galaxie', patch: { shape: 'galaxy' } },
+          { id: 'brain', label: 'Cerveau', patch: { shape: 'brain' } },
+          { id: 'blackhole', label: 'Trou noir', patch: { shape: 'blackhole' } },
+          { id: 'galaxy', label: 'Galaxie', patch: { shape: 'galaxy' } },
+          { id: 'planet', label: 'Planète', patch: { shape: 'planet' } },
+          { id: 'torus', label: 'Tore', patch: { shape: 'torus' } },
+          { id: 'sphere', label: 'Sphère', patch: { shape: 'sphere' } },
+          { id: 'atom', label: 'Atome', patch: { shape: 'atom' } },
+          { id: 'helix', label: 'ADN', patch: { shape: 'helix' } },
+          { id: 'layers', label: 'Strates', patch: { shape: 'layers' } },
+          { id: 'portal', label: 'Portail', patch: { shape: 'portal' } },
+          { id: 'clusters', label: 'Groupes', patch: { shape: 'clusters' } },
+          { id: 'heart', label: 'Cœur', patch: { shape: 'heart' } },
+          { id: 'tornado', label: 'Tornade', patch: { shape: 'tornado' } },
+          { id: 'tesseract', label: 'Tesseract', patch: { shape: 'tesseract' } },
+          { id: 'timeline', label: 'Chrono', patch: { shape: 'timeline' } },
         ];
         const isMoreOpen = openShapeCategory !== null;
+
+        // Live contextual sub-style strip directly above bottom bar so EVERY style is 1 click away
+        const activeSubStyles: Array<{ id: string; label: string; active: boolean; onPick: () => void }> =
+          settings.viewMode !== '3d'
+            ? []
+            : settings.shape === 'blackhole'
+              ? BLACK_HOLE_ORDER.map((id) => ({
+                  id,
+                  label: BLACK_HOLE_LABELS[id],
+                  active: settings.blackHoleStyle === id,
+                  onPick: () => onChangeSettings({ blackHoleStyle: id }),
+                }))
+              : settings.shape === 'galaxy'
+                ? GALAXY_STYLE_ORDER.map((id) => ({
+                    id,
+                    label: GALAXY_STYLE_LABELS[id],
+                    active: settings.galaxyStyle === id,
+                    onPick: () => onChangeSettings({ galaxyStyle: id }),
+                  }))
+                : settings.shape === 'planet'
+                  ? PLANET_STYLE_ORDER.map((id) => ({
+                      id,
+                      label: PLANET_STYLE_LABELS[id] || id,
+                      active: settings.planetStyle === id,
+                      onPick: () => onChangeSettings({ planetStyle: id }),
+                    }))
+                  : settings.shape === 'atom'
+                    ? ATOM_STYLE_ORDER.map((id) => ({
+                        id,
+                        label: ATOM_STYLE_LABELS[id],
+                        active: settings.atomStyle === id,
+                        onPick: () => onChangeSettings({ atomStyle: id }),
+                      }))
+                    : settings.shape === 'helix'
+                      ? DNA_STYLE_ORDER.map((id) => ({
+                          id,
+                          label: DNA_STYLE_LABELS[id],
+                          active: settings.dnaStyle === id,
+                          onPick: () => onChangeSettings({ dnaStyle: id }),
+                        }))
+                      : settings.shape === 'portal'
+                        ? PORTAL_STYLE_ORDER.map((id) => ({
+                            id,
+                            label: PORTAL_STYLE_LABELS[id],
+                            active: settings.portalStyle === id,
+                            onPick: () => onChangeSettings({ portalStyle: id }),
+                          }))
+                        : settings.shape === 'torus'
+                          ? TORUS_STYLE_ORDER.map((id) => ({
+                              id,
+                              label: TORUS_STYLE_LABELS[id],
+                              active: settings.torusStyle === id,
+                              onPick: () => onChangeSettings({ torusStyle: id }),
+                            }))
+                          : settings.shape === 'sphere'
+                            ? CRYSTAL_STYLE_ORDER.map((id) => ({
+                                id,
+                                label: CRYSTAL_STYLE_LABELS[id],
+                                active: settings.crystalStyle === id,
+                                onPick: () => onChangeSettings({ crystalStyle: id }),
+                              }))
+                            : settings.shape === 'layers'
+                              ? WAVE_STYLE_ORDER.map((id) => ({
+                                  id,
+                                  label: WAVE_STYLE_LABELS[id],
+                                  active: settings.waveStyle === id,
+                                  onPick: () => onChangeSettings({ waveStyle: id }),
+                                }))
+                              : settings.shape === 'clusters'
+                                ? CONSTELLATION_STYLE_ORDER.map((id) => ({
+                                    id,
+                                    label: CONSTELLATION_STYLE_LABELS[id],
+                                    active: settings.constellationStyle === id,
+                                    onPick: () => onChangeSettings({ constellationStyle: id }),
+                                  }))
+                                : [];
 
         const qAsk = askLocalQuery.trim().toLowerCase();
         const askMatches = qAsk
@@ -1450,256 +1584,187 @@ export function BrainGraph({
         return (
           <div
             ref={shapeMenuRef}
-            className="ku-hud-bar absolute right-0 bottom-0 left-0 z-20 flex h-auto min-h-[44px] flex-col gap-2 border-t border-white/10 px-4 py-2 sm:h-11 sm:flex-row sm:items-center sm:justify-between sm:py-0 sm:px-5"
+            className="absolute right-0 bottom-0 left-0 z-20 flex flex-col"
           >
-            {/* Left: Frosted monospace shape selector with palette-tinted active underline */}
-            <div className="relative flex flex-col items-start">
-              {/* Popover for '+ formes' / extra shapes & active shape subtypes */}
-              {isMoreOpen && (
+            {/* Floating contextual sub-style strip directly above bottom bar */}
+            {activeSubStyles.length > 0 && !isMoreOpen && (
+              <div className="flex items-center justify-center px-3 pb-1.5 pointer-events-none">
                 <div
-                  role="dialog"
-                  aria-label="Formes supplémentaires et styles"
-                  className="ku-panel-in ku-glass-panel absolute bottom-full left-0 mb-2 w-[328px] max-w-[calc(100vw-2rem)] rounded-[2px] border border-white/15 p-3"
+                  role="toolbar"
+                  aria-label={`Styles de ${SHAPE_LABELS[settings.shape]}`}
+                  className="ku-glass-panel ku-scrollbar-none pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-[2px] border border-white/10 px-2 py-1"
                 >
-                  <div className="mb-2 flex items-center justify-between border-b border-[#1f1f1f] pb-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {SHAPE_CATEGORIES.map((cat) => (
-                        <button
-                          key={cat.id}
-                          type="button"
-                          onClick={() => setOpenShapeCategory(cat.id)}
-                          className={`pb-0.5 text-[10px] transition-colors ${
-                            openShapeCategory === cat.id
-                              ? 'border-b border-white text-white'
-                              : 'text-[#737373] hover:text-[#e5e5e5]'
-                          }`}
-                        >
-                          {cat.label}
-                        </button>
-                      ))}
-                    </div>
+                  <span className="mr-1 shrink-0 text-[9.5px] uppercase tracking-wider text-white/40">
+                    {SHAPE_LABELS[settings.shape]} :
+                  </span>
+                  {activeSubStyles.map((st) => (
                     <button
+                      key={st.id}
                       type="button"
-                      onClick={() => setOpenShapeCategory(null)}
-                      aria-label="Fermer"
-                      className="text-[#737373] hover:text-white"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-
-                  {(() => {
-                    const activeCat = SHAPE_CATEGORIES.find((c) => c.id === openShapeCategory) || SHAPE_CATEGORIES[0];
-                    return (
-                      <div className="space-y-2.5">
-                        <div className="grid grid-cols-2 gap-1">
-                          {activeCat.shapes.map((shapeId) => {
-                            const active = settings.shape === shapeId;
-                            return (
-                              <button
-                                key={shapeId}
-                                type="button"
-                                onClick={() => onChangeSettings({ shape: shapeId, viewMode: '3d' })}
-                                className={`rounded-[2px] border px-2 py-1 text-left text-[10px] whitespace-nowrap ${
-                                  active
-                                    ? 'border-[#e5e5e5] bg-[#141414] text-white'
-                                    : 'border-[#2a2a2a] bg-black text-[#a3a3a3] hover:border-[#444] hover:text-white'
-                                }`}
-                              >
-                                {SHAPE_LABELS[shapeId]}
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {settings.shape === 'blackhole' && (
-                          <div className="border-t border-[#1f1f1f] pt-2">
-                            <span className="mb-1 block text-[9.5px] uppercase tracking-wider text-[#737373]">Style trou noir</span>
-                            <div className="flex flex-wrap gap-1">
-                              {BLACK_HOLE_ORDER.map((bhId) => (
-                                <button
-                                  key={bhId}
-                                  type="button"
-                                  onClick={() => onChangeSettings({ blackHoleStyle: bhId })}
-                                  className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] ${
-                                    settings.blackHoleStyle === bhId
-                                      ? 'border-[#e5e5e5] bg-[#141414] text-white'
-                                      : 'border-[#2a2a2a] bg-black text-[#737373] hover:text-white'
-                                  }`}
-                                >
-                                  {BLACK_HOLE_LABELS[bhId]}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {settings.shape === 'galaxy' && (
-                          <div className="border-t border-[#1f1f1f] pt-2">
-                            <span className="mb-1 block text-[9.5px] uppercase tracking-wider text-[#737373]">Style galaxie</span>
-                            <div className="flex flex-wrap gap-1">
-                              {GALAXY_STYLE_ORDER.map((gaId) => (
-                                <button
-                                  key={gaId}
-                                  type="button"
-                                  onClick={() => onChangeSettings({ galaxyStyle: gaId })}
-                                  className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] ${
-                                    settings.galaxyStyle === gaId
-                                      ? 'border-[#e5e5e5] bg-[#141414] text-white'
-                                      : 'border-[#2a2a2a] bg-black text-[#737373] hover:text-white'
-                                  }`}
-                                >
-                                  {GALAXY_STYLE_LABELS[gaId]}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {settings.shape === 'planet' && (
-                          <div className="border-t border-[#1f1f1f] pt-2">
-                            <span className="mb-1 block text-[9.5px] uppercase tracking-wider text-[#737373]">Style planète</span>
-                            <div className="flex flex-wrap gap-1">
-                              {PLANET_STYLE_ORDER.map((plId) => (
-                                <button
-                                  key={plId}
-                                  type="button"
-                                  onClick={() => onChangeSettings({ planetStyle: plId })}
-                                  className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] ${
-                                    settings.planetStyle === plId
-                                      ? 'border-[#e5e5e5] bg-[#141414] text-white'
-                                      : 'border-[#2a2a2a] bg-black text-[#737373] hover:text-white'
-                                  }`}
-                                >
-                                  {PLANET_STYLE_LABELS[plId]}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {settings.shape === 'atom' && (
-                          <div className="border-t border-[#1f1f1f] pt-2">
-                            <span className="mb-1 block text-[9.5px] uppercase tracking-wider text-[#737373]">Style atome</span>
-                            <div className="flex flex-wrap gap-1">
-                              {ATOM_STYLE_ORDER.map((atId) => (
-                                <button
-                                  key={atId}
-                                  type="button"
-                                  onClick={() => onChangeSettings({ atomStyle: atId })}
-                                  className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] ${
-                                    settings.atomStyle === atId
-                                      ? 'border-[#e5e5e5] bg-[#141414] text-white'
-                                      : 'border-[#2a2a2a] bg-black text-[#737373] hover:text-white'
-                                  }`}
-                                >
-                                  {ATOM_STYLE_LABELS[atId]}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {settings.shape === 'helix' && (
-                          <div className="border-t border-[#1f1f1f] pt-2">
-                            <span className="mb-1 block text-[9.5px] uppercase tracking-wider text-[#737373]">Style ADN</span>
-                            <div className="flex flex-wrap gap-1">
-                              {DNA_STYLE_ORDER.map((dnaId) => (
-                                <button
-                                  key={dnaId}
-                                  type="button"
-                                  onClick={() => onChangeSettings({ dnaStyle: dnaId })}
-                                  className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] ${
-                                    settings.dnaStyle === dnaId
-                                      ? 'border-[#e5e5e5] bg-[#141414] text-white'
-                                      : 'border-[#2a2a2a] bg-black text-[#737373] hover:text-white'
-                                  }`}
-                                >
-                                  {DNA_STYLE_LABELS[dnaId]}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {settings.shape === 'portal' && (
-                          <div className="border-t border-[#1f1f1f] pt-2">
-                            <span className="mb-1 block text-[9.5px] uppercase tracking-wider text-[#737373]">Style portail</span>
-                            <div className="flex flex-wrap gap-1">
-                              {PORTAL_STYLE_ORDER.map((poId) => (
-                                <button
-                                  key={poId}
-                                  type="button"
-                                  onClick={() => onChangeSettings({ portalStyle: poId })}
-                                  className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] ${
-                                    settings.portalStyle === poId
-                                      ? 'border-[#e5e5e5] bg-[#141414] text-white'
-                                      : 'border-[#2a2a2a] bg-black text-[#737373] hover:text-white'
-                                  }`}
-                                >
-                                  {PORTAL_STYLE_LABELS[poId]}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
-                </div>
-              )}
-
-              <div
-                className="flex flex-wrap items-center gap-4 text-[11px]"
-                role="toolbar"
-                aria-label="Formes de la vue Cerveau"
-              >
-                {primaryModes.map(({ id, label, patch }) => {
-                  const active = settings.shape === id && settings.viewMode === '3d';
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        setOpenShapeCategory(null);
-                        onChangeSettings({ ...patch, viewMode: '3d' });
-                      }}
-                      style={active ? { borderBottomColor: palette.accent } : undefined}
-                      className={`border-b pb-1 tracking-wide transition-colors whitespace-nowrap ${
-                        active
-                          ? 'font-semibold text-white'
-                          : 'border-transparent text-white/55 hover:text-white'
+                      aria-pressed={st.active}
+                      onClick={st.onPick}
+                      style={st.active ? { borderColor: palette.accent, color: '#ffffff' } : undefined}
+                      className={`shrink-0 rounded-[2px] border px-2 py-0.5 text-[10px] whitespace-nowrap transition-colors ${
+                        st.active
+                          ? 'bg-white/12 font-semibold text-white'
+                          : 'border-transparent bg-transparent text-white/60 hover:border-white/25 hover:text-white'
                       }`}
                     >
-                      {label}
+                      {st.label}
                     </button>
-                  );
-                })}
-                <button
-                  type="button"
-                  aria-expanded={isMoreOpen}
-                  onClick={() =>
-                    setOpenShapeCategory((prev) => (prev ? null : getCategoryForShape(settings.shape)))
-                  }
-                  style={
-                    isMoreOpen || !primaryModes.some((m) => m.id === settings.shape)
-                      ? { borderBottomColor: palette.accent }
-                      : undefined
-                  }
-                  className={`border-b pb-1 tracking-wide transition-colors whitespace-nowrap ${
-                    isMoreOpen || !primaryModes.some((m) => m.id === settings.shape)
-                      ? 'font-semibold text-white'
-                      : 'border-transparent text-white/55 hover:text-white'
-                  }`}
-                >
-                  + formes
-                </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
-            {/* Right: Simple rectangular search/question input */}
-            <div className="relative w-full sm:w-[290px]">
+            <div className="ku-hud-bar flex h-auto min-h-[44px] flex-col gap-2 border-t border-white/10 px-3 py-2 sm:h-11 sm:flex-row sm:items-center sm:justify-between sm:py-0 sm:px-4">
+              {/* Left: Scrollable direct shape selector with all shapes (no 'corps') + '+ styles' */}
+              <div className="relative flex min-w-0 flex-1 items-center">
+                {/* Popover for full category/sub-style picker */}
+                {isMoreOpen && (
+                  <div
+                    role="dialog"
+                    aria-label="Formes supplémentaires et styles"
+                    className="ku-panel-in ku-glass-panel absolute bottom-full left-0 mb-2 w-[348px] max-w-[calc(100vw-1.5rem)] max-h-[60vh] overflow-y-auto rounded-[2px] border border-white/15 p-3"
+                  >
+                    <div className="mb-2 flex items-center justify-between border-b border-white/10 pb-1.5">
+                      <div className="flex flex-wrap items-center gap-3">
+                        {SHAPE_CATEGORIES.map((cat) => (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() => setOpenShapeCategory(cat.id)}
+                            className={`pb-0.5 text-[10px] transition-colors ${
+                              openShapeCategory === cat.id
+                                ? 'border-b border-white text-white font-semibold'
+                                : 'text-white/55 hover:text-white'
+                            }`}
+                          >
+                            {cat.label}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setOpenShapeCategory(null)}
+                        aria-label="Fermer"
+                        className="text-white/55 hover:text-white"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    {(() => {
+                      const activeCat = SHAPE_CATEGORIES.find((c) => c.id === openShapeCategory) || SHAPE_CATEGORIES[0];
+                      return (
+                        <div className="space-y-2.5">
+                          <div className="grid grid-cols-2 gap-1">
+                            {activeCat.shapes.map((shapeId) => {
+                              const active = settings.shape === shapeId;
+                              return (
+                                <button
+                                  key={shapeId}
+                                  type="button"
+                                  onClick={() => onChangeSettings({ shape: shapeId, viewMode: '3d' })}
+                                  className={`rounded-[2px] border px-2 py-1 text-left text-[10px] whitespace-nowrap ${
+                                    active
+                                      ? 'border-white/75 bg-white/12 text-white font-semibold'
+                                      : 'border-white/10 bg-black/40 text-white/65 hover:border-white/30 hover:text-white'
+                                  }`}
+                                >
+                                  {SHAPE_LABELS[shapeId]}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {activeSubStyles.length > 0 && (
+                            <div className="border-t border-white/10 pt-2">
+                              <span className="mb-1 block text-[9.5px] uppercase tracking-wider text-white/50">
+                                Style {SHAPE_LABELS[settings.shape]}
+                              </span>
+                              <div className="flex flex-wrap gap-1">
+                                {activeSubStyles.map((st) => (
+                                  <button
+                                    key={st.id}
+                                    type="button"
+                                    onClick={st.onPick}
+                                    style={st.active ? { borderColor: palette.accent } : undefined}
+                                    className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] ${
+                                      st.active
+                                        ? 'bg-white/12 text-white font-semibold'
+                                        : 'border-white/10 bg-black/40 text-white/60 hover:border-white/30 hover:text-white'
+                                    }`}
+                                  >
+                                    {st.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenShapeCategory(null);
+                              openStudio();
+                            }}
+                            className="w-full rounded-[2px] border border-white/25 bg-white/5 py-1 text-[10px] font-medium text-white hover:border-white/60 hover:bg-white/10"
+                          >
+                            Ouvrir le studio complet (12 thèmes, couleurs…)
+                          </button>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
+
+                <div
+                  className="ku-scrollbar-none flex items-center gap-3 overflow-x-auto text-[11px] pr-2"
+                  role="toolbar"
+                  aria-label="Formes de la vue Cerveau"
+                >
+                  {primaryModes.map(({ id, label, patch }) => {
+                    const active = settings.shape === id && settings.viewMode === '3d';
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          setOpenShapeCategory(null);
+                          onChangeSettings({ ...patch, viewMode: '3d' });
+                        }}
+                        style={active ? { borderBottomColor: palette.accent } : undefined}
+                        className={`shrink-0 border-b pb-1 tracking-wide transition-colors whitespace-nowrap ${
+                          active
+                            ? 'font-semibold text-white'
+                            : 'border-transparent text-white/55 hover:text-white'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    aria-expanded={isMoreOpen}
+                    onClick={() =>
+                      setOpenShapeCategory((prev) => (prev ? null : getCategoryForShape(settings.shape)))
+                    }
+                    className={`shrink-0 border-b pb-1 tracking-wide transition-colors whitespace-nowrap ${
+                      isMoreOpen
+                        ? 'border-white font-semibold text-white'
+                        : 'border-transparent text-white/70 hover:text-white'
+                    }`}
+                  >
+                    + styles
+                  </button>
+                </div>
+              </div>
+
+              {/* Right: Quick search input */}
+              <div className="relative w-full shrink-0 sm:w-[228px] lg:w-[260px]">
               {askFocused && qAsk && grouped.length > 0 && (
                 <div
                   role="listbox"
@@ -1779,6 +1844,7 @@ export function BrainGraph({
                   </button>
                 )}
               </div>
+            </div>
             </div>
           </div>
         );
